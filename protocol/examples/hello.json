@@ -1,0 +1,1 @@
+{"v":1,"type":"hello","id":1,"body":{"name":"PC-prueba","platform":"windows","protoMin":1,"protoMax":1,"role":"control","heartbeatSec":30,"grants":["battery","clipboard","echo","files","media","notifications","ring","share"]}}

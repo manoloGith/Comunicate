@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono monocromo (barra de notificaciones e icono temático de Android 13+): móvil y portátil conectados. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="400" android:viewportHeight="400">
+    <group android:translateX="-73" android:translateY="-48">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:fillColor="#00000000"
+            android:pathData="M114,150 H174 A22,22 0 0 1 196,172 V324 A22,22 0 0 1 174,346 H114 A22,22 0 0 1 92,324 V172 A22,22 0 0 1 114,150 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M135,314 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:fillColor="#00000000"
+            android:pathData="M296,176 H418 A14,14 0 0 1 432,190 V266 A14,14 0 0 1 418,280 H296 A14,14 0 0 1 282,266 V190 A14,14 0 0 1 296,176 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:pathData="M260,330 H454" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M207,190 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M235,165 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M266,152 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    </group>
+</vector>

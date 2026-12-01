@@ -1,0 +1,166 @@
+name: beta
+
+# Solo se ejecuta a mano (Actions → beta → Run workflow): subir código NO consume minutos.
+# Antes de lanzarlo, comprobar que no hay coste (ver docs/BETA-TESTING.md §1).
+on:
+  workflow_dispatch:
+    inputs:
+      android:
+        description: "Compilar la app Android (APK)"
+        type: boolean
+        default: true
+      windows:
+        description: "Compilar la app de Windows (Comunicate.exe)"
+        type: boolean
+        default: true
+      linux:
+        description: "Compilar la app de Linux"
+        type: boolean
+        default: false
+      tests:
+        description: "Ejecutar pruebas e interoperabilidad"
+        type: boolean
+        default: true
+      release:
+        description: "Publicar como release (requiere Android, Windows y Linux marcados)"
+        type: boolean
+        default: false
+      version:
+        description: "Versión de la release (p. ej. 0.9.0-beta.1)"
+        type: string
+        default: "0.9.0-beta.1"
+
+concurrency:
+  group: beta
+  cancel-in-progress: true
+
+jobs:
+  core-and-interop:
+    if: ${{ inputs.tests }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Kotlin core tests
+        working-directory: android
+        run: ./gradlew --no-daemon :core:test
+      - name: .NET tests
+        working-directory: desktop
+        run: dotnet test -c Release
+      - name: Interop (Kotlin server <-> .NET client)
+        run: tests/interop/run.sh
+
+  android-apk:
+    if: ${{ inputs.android }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      # El runner ubuntu-latest ya incluye el SDK de Android (ANDROID_HOME).
+      # setup-android@v3 falla al intentar instalar el paquete obsoleto "tools".
+      - name: Prepare preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-35" "build-tools;35.0.0"
+      # Reutiliza la misma clave de firma de depuración entre ejecuciones (caché de Actions, no Git),
+      # para que cada beta se instale encima de la anterior sin desinstalar ni volver a emparejar.
+      - name: Restore debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+      - name: Build test APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk comunicate-beta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: comunicate-beta-android
+          path: comunicate-beta.apk
+
+  windows-desktop:
+    if: ${{ inputs.windows }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Tests on Windows
+        working-directory: desktop
+        run: dotnet test -c Release
+      - name: Publish desktop app (single file)
+        working-directory: desktop
+        run: |
+          dotnet publish windows/MobileBridge.Desktop -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: comunicate-beta-windows-x64
+          path: desktop/publish/Comunicate.exe
+
+  linux-desktop:
+    if: ${{ inputs.linux }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Publish desktop app (linux-x64)
+        working-directory: desktop
+        run: |
+          dotnet publish windows/MobileBridge.Desktop -c Release -f net8.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: comunicate-beta-linux-x64
+          path: desktop/publish/Comunicate
+
+  # Publica las tres apps como una release de GitHub (prerelease). Solo si todo lo anterior ha salido bien.
+  release:
+    if: ${{ inputs.release && inputs.android && inputs.windows && inputs.linux && !failure() && !cancelled() }}
+    needs: [core-and-interop, android-apk, windows-desktop, linux-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - name: Prepare files
+        run: |
+          V="${{ inputs.version }}"
+          mkdir -p out
+          cp dist/comunicate-beta-android/comunicate-beta.apk "out/Comunicate-$V.apk"
+          cp dist/comunicate-beta-windows-x64/Comunicate.exe "out/Comunicate-$V-windows-x64.exe"
+          cp dist/comunicate-beta-linux-x64/Comunicate "out/Comunicate-$V-linux-x64"
+          chmod +x "out/Comunicate-$V-linux-x64"
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          ls -la out
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ inputs.version }}"
+          cat > notes.md <<'MD'
+          Versión **beta** de Comunicate: comunicación local y cifrada entre Android y PC (Wi-Fi o Bluetooth).
+
+          | Archivo | Para |
+          |---|---|
+          | `Comunicate-*.apk` | Android 10 o superior |
+          | `Comunicate-*-windows-x64.exe` | Windows 11 (portable, sin instalar) |
+          | `Comunicate-*-linux-x64` | Linux x64 con X11 |
+
+          Instalación, emparejamiento y limitaciones: ver el README del repositorio. Sumas SHA-256 en `SHA256SUMS.txt`.
+          APK firmado con clave de depuración (beta).
+          MD
+          sed -i 's/^          //' notes.md
+          gh release create "v$V" out/* --target "${{ github.sha }}" --title "Comunicate $V" --notes-file notes.md --prerelease
+

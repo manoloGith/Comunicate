@@ -1,0 +1,1 @@
+{"v":1,"type":"hello_ack","id":1,"re":1,"body":{"name":"Android-prueba","platform":"android","proto":1,"heartbeatSec":30,"idleTimeoutSec":90,"paired":true,"grants":["battery","clipboard","echo","files","media","notifications","ring","share"],"profile":"immediate"}}

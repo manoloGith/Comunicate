@@ -1,0 +1,24 @@
+# Compilación
+build/
+.gradle/
+bin/
+obj/
+*.apk
+*.aab
+out/
+# SDK local y configuración de máquina
+local.properties
+.idea/
+.vs/
+*.user
+# Identidades y secretos: nunca en Git
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+known_devices.json
+# Registros y resultados crudos con posibles datos de dispositivo
+*.log
+results/
