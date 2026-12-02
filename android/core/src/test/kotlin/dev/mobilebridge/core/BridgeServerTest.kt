@@ -67,6 +67,21 @@ class BridgeServerTest {
         client().use { c -> assertTrue(c.hello().paired) } // reconexión ya emparejado
     }
 
+    @Test fun alreadyPairedPcCanPairAgain() {
+        // El PC olvidó el móvil pero el móvil no: volver a emparejar debe funcionar (y conservar permisos).
+        paired().close()
+        server.updateGrants(clientId.fingerprint, Perm.DEFAULT + Perm.INPUT)
+        client().use { c ->
+            assertTrue(c.hello().paired)
+            val (res, code) = c.pair()
+            assertTrue(res.ok, "re-pair: ${res.reason}")
+            assertNotNull(code)
+            c.send("echo", c.text("de nuevo"))
+            assertEquals("de nuevo", c.readType("echo_reply").str("text"))
+        }
+        assertTrue(Perm.INPUT in registry.get(clientId.fingerprint)!!.grants)
+    }
+
     @Test fun pairingRejectedLocally() {
         confirmer.answer = false
         client().use { c -> c.hello(); val (r, _) = c.pair(); assertFalse(r.ok); assertEquals("rejected_by_peer", r.reason) }

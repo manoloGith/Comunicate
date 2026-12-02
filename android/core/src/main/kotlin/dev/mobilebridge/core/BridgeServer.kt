@@ -275,9 +275,10 @@ class BridgeServer(
                         MsgType.ERROR -> runCatching { onPeerError?.invoke(this, m) }
                         MsgType.BYE -> { reason = "bye:" + (m.str("reason") ?: "").take(32); return }
                         MsgType.PAIR_REQUEST -> {
-                            if (device != null) { error(m, ErrorCode.BAD_MESSAGE, "already paired"); continue }
-                            device = pair(m, reader, peer)
-                            if (device != null) becomeReady(device, peer)
+                            // También si ya estaba emparejado: el PC pudo olvidar el móvil (desvincular, otra carpeta de
+                            // datos…) mientras el móvil lo recuerda. Se repite el emparejamiento completo (mismo código).
+                            val again = pair(m, reader, peer)
+                            if (again != null) { val wasReady = device != null; device = again; if (!wasReady) becomeReady(again, peer) }
                         }
                         MsgType.UNPAIR -> {
                             if (device == null) { error(m, ErrorCode.NOT_PAIRED); continue }
@@ -366,7 +367,8 @@ class BridgeServer(
                 val confirm = nextSkippingPings(reader) ?: return null
                 if (confirm.type != MsgType.PAIR_CONFIRM) { error(confirm, ErrorCode.BAD_MESSAGE, "expected pair_confirm"); return null }
                 if (!confirm.bodyAs(PairConfirmBody.serializer()).accept) { pairResult(confirm, false, "rejected_by_you"); log.event("pairing_rejected", mapOf("by" to "remote")); return null }
-                val d = PairedDevice(peerFingerprint, peerName, peerPlatform, System.currentTimeMillis(), localGrantsForNewDevices)
+                // Re-emparejar conserva los permisos que ya tenía ese PC.
+                val d = PairedDevice(peerFingerprint, peerName, peerPlatform, System.currentTimeMillis(), registry.get(peerFingerprint)?.grants ?: localGrantsForNewDevices)
                 registry.put(d)
                 pairResult(confirm, true, null, d.grants.sorted())
                 log.event("paired", mapOf("client_fp" to Fingerprint.short(peerFingerprint), "platform" to peerPlatform))
