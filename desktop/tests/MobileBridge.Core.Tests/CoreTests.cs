@@ -312,6 +312,18 @@ public class NotificationHistoryTests
         Assert.False(new NotifAction("1", "Silenciar", Semantic: 6).IsMarkRead);
     }
 
+    [Fact] public void ReadOnPhoneRemovesExceptPinned()
+    {
+        var h = new NotificationHistory(Tmp(), Vault);
+        h.Add("pc", new NotifPosted("kA", "com.whatsapp", "WhatsApp", "Ana", "Hola", 1000, ConversationId: "ana", Messages: new() { new("Hola", 1000, "Ana") }));
+        h.Add("pc", new NotifPosted("kL", "com.whatsapp", "WhatsApp", "Luis", "Ey", 2000, ConversationId: "luis", Messages: new() { new("Ey", 2000, "Luis") }));
+        h.SetPinned("com.whatsapp", "WhatsApp", "Luis", true);
+        Assert.Equal(1, h.RemoveByKey("kA"));                       // leída en el móvil: desaparece
+        Assert.Equal(0, h.RemoveByKey("kL"));                       // fijada: se queda, marcada como leída
+        var c = Assert.Single(h.Conversations("com.whatsapp"));
+        Assert.Equal("Luis", c.Name); Assert.Equal(1, c.Count); Assert.Equal(0, c.Unread);
+    }
+
     [Fact] public void ConfigFilesAreEncryptedAndPlaintextIsMigrated()
     {
         var dir = Path.Combine(Path.GetTempPath(), "mb-enc-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);

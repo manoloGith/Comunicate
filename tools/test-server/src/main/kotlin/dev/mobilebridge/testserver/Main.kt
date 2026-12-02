@@ -112,6 +112,14 @@ fun main(args: Array<String>) {
                     put("text", JsonPrimitive("Llamada de voz entrante")); put("time", JsonPrimitive(now))
                     put("actions", kotlinx.serialization.json.JsonArray(listOf(buildJsonObject { put("id", JsonPrimitive("0")); put("title", JsonPrimitive("Rechazar")) }, buildJsonObject { put("id", JsonPrimitive("1")); put("title", JsonPrimitive("Responder")) })))
                 })
+                // Simula que el usuario contesta la llamada y lee el chat de Telegram en el móvil.
+                if (opts.containsKey("--call-on-connect")) Thread {
+                    Thread.sleep(2000)
+                    runCatching {
+                        s.send("call_ended", buildJsonObject { put("key", JsonPrimitive("call1")); put("reason", JsonPrimitive("answered")) })
+                        s.send("notif_removed", buildJsonObject { put("key", JsonPrimitive("tg1")); put("reason", JsonPrimitive("app_cancel")) })
+                    }
+                }.start()
             }
             if (Perm.MEDIA in s.peerGrants) {
                 val img = java.awt.image.BufferedImage(160, 160, java.awt.image.BufferedImage.TYPE_INT_RGB)

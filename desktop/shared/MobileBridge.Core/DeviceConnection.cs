@@ -62,7 +62,8 @@ public interface IBridgeUi
     void NotificationImage(PairedDevice d, NotifImage meta, byte[] jpeg) { }
     void MediaState(PairedDevice d, MediaState s, byte[]? art) { }
     void MediaCommand(PairedDevice d, MediaCommand c) { }
-    void NotificationRemoved(PairedDevice d, string key) { }
+    /// <param name="readOnPhone">true si la quitaste en el móvil (no la quitó este PC al marcar como leído/responder).</param>
+    void NotificationRemoved(PairedDevice d, string key, bool readOnPhone) { }
     void SharedText(PairedDevice d, ShareText t) { }
     void ClipboardReceived(PairedDevice d, string text) { }
     void Transfer(PairedDevice d, TransferInfo t) { }
@@ -400,7 +401,9 @@ public sealed class DeviceConnection : IAsyncDisposable
                 _ui.CallSilenced(d, m.BodyAs<CallSilenced>().Mode); return;
             case FeatureMsg.NotifRemoved:
                 if (!Allowed(Perm.Notifications)) return;
-                var k = m.BodyAs<NotifKey>().Key; Notifications.TryRemove(k, out _); _ui.NotificationRemoved(d, k); return;
+                var nr = m.BodyAs<NotifRemoved>(); var k = nr.Key; Notifications.TryRemove(k, out _);
+                bool byPc = _pcActed.TryRemove(k, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(60);
+                _ui.NotificationRemoved(d, k, !byPc && nr.Reason is "click" or "cancel" or "app_cancel" or "group"); return;
             case FeatureMsg.Battery:
                 if (!await Need(Perm.Battery)) return;
                 var b = m.BodyAs<BatteryBody>(); _battery = Math.Clamp(b.Level, 0, 100); _charging = b.Charging;
@@ -513,8 +516,10 @@ public sealed class DeviceConnection : IAsyncDisposable
     /// <summary>Rechaza la llamada con la acción de la propia app; el móvil no publicará avisos de «rechazada».</summary>
     public async Task RejectCallAsync(string key, string actionId) { RequirePeer(Perm.Notifications); await Live.SendAsync(FeatureMsg.CallReject, Protocol.Body(new NotifActionRequest(key, actionId))); }
     public async Task SilenceCallAsync(string key) { RequirePeer(Perm.Notifications); await Live.SendAsync(FeatureMsg.CallSilence, new System.Text.Json.Nodes.JsonObject { ["key"] = key }); }
-    public async Task DismissNotificationAsync(string key) { RequirePeer(Perm.Notifications); await Live.SendAsync(FeatureMsg.NotifDismiss, Protocol.Body(new NotifKey(key))); }
-    public async Task NotificationActionAsync(string key, string actionId, string? text) { RequirePeer(Perm.Notifications); await Live.SendAsync(FeatureMsg.NotifAction, Protocol.Body(new NotifActionRequest(key, actionId, text))); }
+    // Notificaciones que este PC ha descartado o sobre las que ha actuado: su retirada no cuenta como «leída en el móvil».
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _pcActed = new();
+    public async Task DismissNotificationAsync(string key) { RequirePeer(Perm.Notifications); _pcActed[key] = DateTime.UtcNow; await Live.SendAsync(FeatureMsg.NotifDismiss, Protocol.Body(new NotifKey(key))); }
+    public async Task NotificationActionAsync(string key, string actionId, string? text) { RequirePeer(Perm.Notifications); _pcActed[key] = DateTime.UtcNow; await Live.SendAsync(FeatureMsg.NotifAction, Protocol.Body(new NotifActionRequest(key, actionId, text))); }
     public async Task<double> PingAsync() => await Live.PingAsync();
 
     /// <summary>Cambia lo que este PC permite al móvil y lo notifica si está conectado.</summary>

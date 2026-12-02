@@ -87,6 +87,8 @@ has   upgraded_to_wifi      "$WORK/bt_upgrade.out" "transport_upgrade wifi"
 has   wifi_after_upgrade    "$WORK/bt_upgrade.out" 'state=Connected detail="TLS 1.3'
 if grep -q "first_instance_paused\|Otra instancia" "$WORK/bt_upgrade.out"; then ko no_pause_on_upgrade; else ok no_pause_on_upgrade; fi
 has call_from_phone         "$WORK/run_default.out" "call_incoming app=com.whatsapp"
+has call_answered_on_phone  "$WORK/run_default.out" "call_ended key=call1 reason=answered"
+has read_on_phone           "$WORK/run_default.out" "notification_removed key=tg1 read_on_phone=True"
 has app_icon_from_phone     "$WORK/run_default.out" "app_icon app=com.whatsapp"
 has image_from_phone        "$WORK/run_default.out" "notif_image app=com.whatsapp"
 has phone_media_with_art    "$WORK/run_default.out" "media_state active=True playing=True art_bytes="

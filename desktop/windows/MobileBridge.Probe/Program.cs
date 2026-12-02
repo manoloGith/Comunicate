@@ -272,7 +272,8 @@ sealed class ConsoleUi(bool autoConfirm) : IBridgeUi
         L($"status state={s.State} detail=\"{s.Detail}\" addr={s.Address} battery={s.Battery?.ToString() ?? "-"}");
     }
     public void Notification(PairedDevice d, NotifPosted n) => L($"notification app={n.App} title=\"{n.Title}\"");
-    public void NotificationRemoved(PairedDevice d, string key) => L($"notification_removed key={key}");
+    public void CallEnded(PairedDevice d, CallEnded e) => L($"call_ended key={e.Key} reason={e.Reason}");
+    public void NotificationRemoved(PairedDevice d, string key, bool readOnPhone) => L($"notification_removed key={key} read_on_phone={readOnPhone}");
     public void CallIncoming(PairedDevice d, CallIncoming c) => L($"call_incoming app={c.App} caller_chars={c.Caller.Length}");
     public void CallSilenced(PairedDevice d, string mode) => L($"call_silenced mode={mode}");
     public void AppIcon(PairedDevice d, string app, byte[] png) => L($"app_icon app={app} bytes={png.Length}");

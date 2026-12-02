@@ -85,7 +85,7 @@ class NotificationForwarder : NotificationListenerService() {
         if (!Bridge.running || !Bridge.prefs.forwardNotifications) return
         val n = sbn.notification
         val ringing = n.fullScreenIntent != null
-        if (!ringing) { if (ringingCalls.remove(sbn.key) != null) { Bridge.callEnded(sbn.key, "answered") }; return }
+        if (!ringing) { endRingingLike(sbn, "answered"); return }
         if (ringingCalls.containsKey(sbn.key)) return
         ringingCalls[sbn.key] = sbn
         recent[sbn.key] = sbn
@@ -147,11 +147,26 @@ class NotificationForwarder : NotificationListenerService() {
         return null
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+    /**
+     * La llamada que sonaba ya no suena (contestada en el móvil o colgada). Algunos marcadores (p. ej. Samsung)
+     * publican otra notificación al descolgar en vez de actualizar la misma: se cierran también las llamadas que
+     * sonaban en esa app o en el marcador del sistema.
+     */
+    private fun endRingingLike(sbn: StatusBarNotification, reason: String) {
+        val same = ringingCalls.filter { (k, s) -> k == sbn.key || s.packageName == sbn.packageName || (s.packageName in DIALERS && sbn.packageName in DIALERS) }.keys
+        for (k in same) if (ringingCalls.remove(k) != null && Bridge.ready && Bridge.running) Bridge.callEnded(k, reason)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?, reason: Int) {
         if (ringingCalls.remove(sbn.key) != null && Bridge.ready && Bridge.running) Bridge.callEnded(sbn.key, "ended")
         if (sbn.notification.category == Notification.CATEGORY_CALL && Bridge.ready) CallSilencer.restore(this)
         if (recent.remove(sbn.key) == null || !Bridge.ready || !Bridge.running) return
-        Bridge.broadcast("notif_removed", buildJsonObject { put("key", JsonPrimitive(sbn.key)) }, Perm.NOTIFICATIONS)
+        // Motivo: el PC borra su copia solo si la quitaste en el móvil (abrirla, deslizarla o leerla en la app).
+        val why = when (reason) {
+            REASON_CLICK -> "click"; REASON_CANCEL, REASON_CANCEL_ALL -> "cancel"; REASON_APP_CANCEL, REASON_APP_CANCEL_ALL -> "app_cancel"
+            REASON_GROUP_SUMMARY_CANCELED -> "group"; REASON_LISTENER_CANCEL, REASON_LISTENER_CANCEL_ALL -> "listener"; REASON_TIMEOUT -> "timeout"; else -> "other"
+        }
+        Bridge.broadcast("notif_removed", buildJsonObject { put("key", JsonPrimitive(sbn.key)); put("reason", JsonPrimitive(why)) }, Perm.NOTIFICATIONS)
     }
 
     companion object {

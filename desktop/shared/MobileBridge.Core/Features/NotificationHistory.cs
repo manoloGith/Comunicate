@@ -261,6 +261,30 @@ public sealed class NotificationHistory
             if (_lastRead.GetValueOrDefault(k) < e.Time) { _lastRead[k] = e.Time; Save(); }
         }
     }
+    /// <summary>
+    /// La notificación se leyó/quitó en el móvil: se borran sus entradas del historial, salvo las de conversaciones
+    /// fijadas, que solo se marcan como leídas. Devuelve cuántas se borraron.
+    /// </summary>
+    public int RemoveByKey(string key)
+    {
+        lock (_lock)
+        {
+            var mine = _items.Where(x => x.Key == key).ToList();
+            if (mine.Count == 0) return 0;
+            int n = 0;
+            foreach (var e in mine)
+            {
+                if (e.Conversation != null && _pinned.Contains(e.App + "|" + e.Conversation))
+                {
+                    var k = e.App + "|" + e.Conversation;
+                    if (_lastRead.GetValueOrDefault(k) < e.Time) _lastRead[k] = e.Time;
+                }
+                else { _items.Remove(e); n++; }
+            }
+            Save();
+            return n;
+        }
+    }
     /// <summary>Borra todo lo de la app excepto las conversaciones fijadas, que se conservan con sus mensajes.</summary>
     public void ClearApp(string app) { lock (_lock) { _items.RemoveAll(e => e.App == app && !(e.Conversation != null && _pinned.Contains(app + "|" + e.Conversation))); Save(); } }
     /// <summary>Borra los mensajes de la conversación; si está fijada, la conversación sigue (vacía).</summary>

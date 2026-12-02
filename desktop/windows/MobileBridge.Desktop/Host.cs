@@ -239,7 +239,15 @@ public sealed class BridgeHost : IBridgeUi
     // Sin avisos de «silenciado/rechazado»: el resultado ya se ve en la ventana de la llamada. Solo se avisa si falla.
     public void CallSilenced(PairedDevice d, string mode) { if (mode == "failed") Post(() => Toast?.Invoke("Llamada", "No se pudo silenciar el móvil")); }
     // Desapareció del móvil (leída o descartada allí): deja de contar como no leída en el PC.
-    public void NotificationRemoved(PairedDevice d, string key) { Notifications.MarkReadByKey(null, key); Post(() => Changed?.Invoke()); }
+    /// <summary>Leída o quitada en el móvil → desaparece también aquí (salvo conversaciones fijadas). Quitada por el PC → solo leída.</summary>
+    public void NotificationRemoved(PairedDevice d, string key, bool readOnPhone)
+    {
+        if (readOnPhone && Notifications.RemoveByKey(key) > 0) CleanupImages();
+        else Notifications.MarkReadByKey(null, key);
+        Post(() => { NotificationGone?.Invoke(key); Changed?.Invoke(); });
+    }
+    /// <summary>Una notificación ya no está en el móvil (para cerrar su aviso si sigue en pantalla).</summary>
+    public event Action<string>? NotificationGone;
     public void SharedText(PairedDevice d, ShareText t)
     {
         AddHistory($"Texto recibido de {d.Name}");

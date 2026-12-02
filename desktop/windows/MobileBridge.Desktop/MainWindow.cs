@@ -57,7 +57,8 @@ public sealed class MainWindow : Window
         _host.CallFinished += (d, e) =>
         {
             Sounds.StopCall();
-            if (_calls.TryGetValue(e.Key, out var w)) w.SetState(e.Reason == "answered" ? "Llamada contestada en el móvil" : "Llamada finalizada");
+            // Contestada o colgada en el móvil: el aviso de llamada del PC se cierra solo.
+            if (_calls.TryGetValue(e.Key, out var w)) { _calls.Remove(e.Key); w.Close(); }
         };
         _clipTimer.Tick += async (_, _) => await PollClipboard();
         _clipTimer.Start();

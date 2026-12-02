@@ -83,6 +83,8 @@ Marca cada punto (✔ funciona / ✘ falla / – no probado) y anota el disposit
 - [ ] F10b Aviso en el PC con el icono de la app, sonido y duración de 10 s (no se cierra con el ratón encima); al pulsarlo abre la conversación.
 - [ ] F10c WhatsApp/Telegram: en *Notificaciones* aparecen pestañas por app y los mensajes agrupados por conversación (con remitente en grupos); sin duplicados.
 - [ ] F10d Icono 🗑 en la pestaña de una app → borra todo lo de esa app (pide confirmación) salvo las conversaciones fijadas, que se conservan con sus mensajes. El archivo `notifications.mbe` no se puede leer en claro.
+- [ ] F10i Leer o deslizar una notificación en el móvil → desaparece también en el PC (si la conversación está fijada, se queda, marcada como leída). Leerla desde el PC no la borra del PC.
+- [ ] F10j Contestar en el móvil una llamada que suena en el PC → el aviso de llamada del PC se cierra solo.
 - [ ] F10f Conversaciones: filas iguales con hasta 4 líneas e iconos redondos de chincheta y 🗑. Una fijada sale arriba; 🗑 en una fijada solo la vacía, en una sin fijar la borra.
 - [ ] F10g Escribir desde una conversación fijada después de que la notificación desapareciera del móvil (funciona mientras la app no se reinicie).
 - [ ] F10h Icono ⃠ en la pestaña de una app → lista negra: dejan de llegar sus notificaciones (y llamadas); el icono queda en rojo y al pulsarlo se desbloquea (también en *Ajustes › Apps bloqueadas*).

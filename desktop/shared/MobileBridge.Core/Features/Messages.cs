@@ -11,6 +11,8 @@ public sealed record NotifMessage(string Text, long Time, string? Sender = null)
 public sealed record NotifPosted(string Key, string App, string AppName, string? Title, string? Text, long Time, List<NotifAction>? Actions = null,
     string? Conversation = null, bool IsGroup = false, List<NotifMessage>? Messages = null, string? ConversationId = null, string? SelfName = null);
 public sealed record NotifKey(string Key);
+/// <summary>Notificación quitada en el móvil. Reason: click, cancel, app_cancel, group, listener, timeout, other (null en versiones antiguas).</summary>
+public sealed record NotifRemoved(string Key, string? Reason = null);
 public sealed record NotifActionRequest(string Key, string ActionId, string? Text = null);
 public sealed record BatteryBody(int Level, bool Charging);
 public sealed record MediaKey(string Key);
